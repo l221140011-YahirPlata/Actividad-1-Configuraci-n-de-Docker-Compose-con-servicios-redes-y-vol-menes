@@ -1,0 +1,54 @@
+services:
+
+  # ── Servicio 1: API REST (Node.js + Express) ──────────────────────────────
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: practica_api
+    restart: unless-stopped
+    ports:
+      - "3000:3000"          # Puerto accesible desde el host
+    environment:
+      PORT: 3000
+      DB_HOST: db            # Nombre del servicio de BD (red interna)
+      DB_PORT: 5432
+      DB_NAME: practicadb
+      DB_USER: admin
+      DB_PASSWORD: admin123
+    depends_on:
+      db:
+        condition: service_healthy   # Espera a que PostgreSQL esté listo
+    networks:
+      - red_interna           # Comunicación interna entre contenedores
+
+  # ── Servicio 2: Base de datos (PostgreSQL) ────────────────────────────────
+  db:
+    image: postgres:15-alpine
+    container_name: practica_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: practicadb
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin123
+    ports:
+      - "5432:5432"          # Opcional: acceso directo desde host (ej. pgAdmin)
+    volumes:
+      - datos_postgres:/var/lib/postgresql/data   # Volumen para persistencia
+    networks:
+      - red_interna
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d practicadb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+# ── Red interna ──────────────────────────────────────────────────────────────
+networks:
+  red_interna:
+    driver: bridge            # Red bridge aislada para los contenedores
+
+# ── Volumen para persistir datos de PostgreSQL ───────────────────────────────
+volumes:
+  datos_postgres:
+    driver: local
